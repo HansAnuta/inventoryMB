@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>POS Webhook Simulator</title>
+    <style>
+        body { font-family: 'Poppins', sans-serif; background: #1e1e2f; color: white; padding: 40px; }
+        .container { max-width: 600px; margin: auto; background: #2a2a40; padding: 30px; border-radius: 12px; }
+        input, textarea, button { width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 8px; border: none; box-sizing: border-box; }
+        input, textarea { background: #3f3f5a; color: white; font-family: monospace; }
+        button { background: #10b981; color: white; font-weight: bold; cursor: pointer; font-size: 16px; }
+        button:hover { background: #059669; }
+        #response { background: #000; padding: 15px; border-radius: 8px; font-family: monospace; white-space: pre-wrap; min-height: 80px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Simulate POS Sale</h2>
+    <p>This mimics your POS sending a webhook after checkout.</p>
+    
+    <label>Your API Key (From generate_key.php)</label>
+    <input type="text" id="apiKey" placeholder="Paste your 64-character API key here" required>
+
+    <label>Webhook JSON Payload</label>
+    <textarea id="payload" rows="10">
+{
+  "transaction_id": "TRX-TEST-0001",
+  "items": [
+    {
+      "external_product_id": "PROD-001",
+      "external_variant_id": null,
+      "quantity_sold": 2
+    }
+  ]
+}
+    </textarea>
+
+    <button onclick="sendWebhook()">Send to Inventory Engine</button>
+
+    <h3>Response:</h3>
+    <div id="response">Waiting for action...</div>
+</div>
+
+<script>
+    async function sendWebhook() {
+        const apiKey = document.getElementById('apiKey').value;
+        const payloadText = document.getElementById('payload').value;
+        const responseBox = document.getElementById('response');
+
+        if (!apiKey) {
+            responseBox.innerText = "Error: Please enter your API Key.";
+            return;
+        }
+
+        try {
+            // Randomize transaction ID so we don't trigger the idempotency guard on multiple clicks
+            let payload = JSON.parse(payloadText);
+            payload.transaction_id = "TRX-TEST-" + Math.floor(Math.random() * 99999);
+            document.getElementById('payload').value = JSON.stringify(payload, null, 2);
+
+            responseBox.innerText = "Sending...";
+
+            const res = await fetch('api/webhook_sale.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-api-key': apiKey
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            
+            if (res.ok) {
+                responseBox.style.color = '#10b981'; // Green
+                responseBox.innerText = JSON.stringify(data, null, 2);
+            } else {
+                responseBox.style.color = '#ef4444'; // Red
+                responseBox.innerText = JSON.stringify(data, null, 2);
+            }
+
+        } catch (e) {
+            responseBox.style.color = '#ef4444';
+            responseBox.innerText = "Fetch Error: " + e.message;
+        }
+    }
+</script>
+
+</body>
+</html>
